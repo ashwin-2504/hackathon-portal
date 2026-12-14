@@ -4,9 +4,8 @@ const bcrypt = require("bcryptjs");
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Starting seed with Democratic Committee models...");
+  console.log("🌱 Starting seed with Institutional PREC Models...");
 
-  await prisma.judgeScore.deleteMany({});
   await prisma.submission.deleteMany({});
   await prisma.registration.deleteMany({});
   await prisma.teamMember.deleteMany({});
@@ -84,8 +83,8 @@ async function main() {
     },
   });
 
-  // 5. Senior Evaluator / Judge (Dr. V. R. Patil)
-  const judgeUser = await prisma.user.create({
+  // 5. Senior Faculty / HOD
+  const hodUser = await prisma.user.create({
     data: {
       name: "Dr. V. R. Patil",
       email: "dr.patil@pravaraengg.org.in",
@@ -94,12 +93,12 @@ async function main() {
       studentType: "INTERNAL",
       collegeName: "Pravara Rural Engineering College, Loni",
       department: "Computer Engineering",
-      bio: "HOD Computer Engineering. Evaluator in Distributed Systems & Rural Computing.",
+      bio: "HOD Computer Engineering. Senior Mentor in Distributed Systems & Rural Computing.",
     },
   });
 
   // 6. Principal Office / College Admin
-  const adminUser = await prisma.user.create({
+  await prisma.user.create({
     data: {
       name: "Principal Office, PREC Loni",
       email: "principal@pravaraengg.org.in",
@@ -162,7 +161,7 @@ async function main() {
       slug: "pravara-innovatex-2026",
       tagline: "State-Level Collegiate Hackathon for Sustainable Engineering & Rural AI",
       description:
-        "Pravara InnovateX 2026 is the flagship inter-collegiate engineering sprint hosted at Pravara Rural Engineering College (PREC), Loni. Bringing together bright student engineering minds from across Maharashtra and India.\n\n36 Hours of continuous technical innovation, cutting-edge hardware & software problem statements, complimentary on-campus hostel stay for outside participants, and rigorous technical mentorship from PRES alumni and faculty.",
+        "Pravara InnovateX 2026 is the flagship inter-collegiate engineering sprint hosted at Pravara Rural Engineering College (PREC), Loni. Bringing together bright student engineering minds from across Maharashtra and India.\n\n36 Hours of continuous technical innovation, cutting-edge hardware & software problem statements, dedicated laboratory facilities, and technical mentorship from PRES alumni and faculty.",
       bannerUrl:
         "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80",
       department: "Computer Engineering & AI-DS",
@@ -210,8 +209,8 @@ async function main() {
         },
         {
           id: "track-4",
-          name: "Open Student Innovation & Web3",
-          description: "Decentralized identity, transparent budgeting, academic verifications, and general high-impact solutions.",
+          name: "Open Student Innovation & Rural Utility",
+          description: "Transparent budgeting, academic verifications, and general high-impact community engineering.",
           sponsor: "Tech Alumni Network",
           prize: "₹15,000",
           mentor: "Er. Rahul Vikhe",
@@ -227,9 +226,9 @@ async function main() {
         { day: "Day 1", time: "08:30 AM", title: "Reporting & Desk Verification", description: "Identity card verification and participant pass scanning at PREC Central Lobby.", phase: "Registration" },
         { day: "Day 1", time: "10:00 AM", title: "Inaugural Ceremony", description: "Official inauguration by dignitaries and release of Problem Statements.", phase: "Kickoff" },
         { day: "Day 1", time: "11:00 AM", title: "Hacking Sprint Begins", description: "36-hour sprint commences. High-speed network and labs open 24/7.", phase: "Hacking" },
-        { day: "Day 1", time: "06:00 PM", title: "Mentorship Round 1", description: "Industry jury & faculty mentors review project architecture in Labs 301-304.", phase: "Review" },
+        { day: "Day 1", time: "06:00 PM", title: "Mentorship Round 1", description: "Industry mentors & faculty review project architecture in Labs 301-304.", phase: "Review" },
         { day: "Day 2", time: "08:00 AM", title: "Code Freeze Countdown", description: "Final testing, GitHub commits, and slide deck upload rush.", phase: "Submission" },
-        { day: "Day 2", time: "11:00 AM", title: "Submissions Close & Final Jury Round", description: "Live 5-minute presentation & demonstration before judges.", phase: "Judging" },
+        { day: "Day 2", time: "11:00 AM", title: "Submissions Close & Final Review", description: "Live 5-minute presentation & demonstration before organizing committee.", phase: "Review" },
         { day: "Day 2", time: "03:00 PM", title: "Valedictory & Prize Distribution", description: "Awarding trophies, cash prizes, and certificates by Principal.", phase: "Awards" },
       ],
       customQuestions: [
@@ -238,15 +237,11 @@ async function main() {
         { id: "q3", label: "Prior Hackathon Experience (Novice / Intermediate / Advanced)", type: "select", options: ["Novice", "Intermediate", "Advanced"], required: false },
       ],
       rules:
-        "1. Open to undergraduate and postgraduate students of PREC Loni and all recognized outside institutes.\n2. Valid college ID cards required at check-in.\n3. Squad size: 2 to 4 members. Inter-college squads are welcome.\n4. Free lodging/hostel arrangements provided inside PREC campus for outside students upon request.\n5. Original code written during hackathon window.",
+        "1. Open to undergraduate and postgraduate students of PREC Loni and all recognized outside institutes.\n2. Valid college ID cards required at check-in.\n3. Squad size: 2 to 4 members. Inter-college squads are welcome.\n4. Original code written during hackathon window.",
       faqs: [
         {
           q: "Are outside students from other universities welcome?",
           a: "Yes! Pravara InnovateX welcomes engineering and polytechnic students from all institutes across India.",
-        },
-        {
-          q: "Is lodging provided for outside participants?",
-          a: "Yes, free hostel accommodation is provided on campus by Pravara Rural Education Society.",
         },
         {
           q: "Can teams have a mix of Pravara students and outside students?",
@@ -284,7 +279,7 @@ async function main() {
       status: "HACKING_LIVE",
       tracks: [
         { id: "t1", name: "Campus Automation", description: "Automated attendance, library book finder, digital noticeboard AI.", prize: "₹10,000" },
-        { id: "t2", name: "Student Learning Assist", description: "Curriculum RAG assistant and interactive lab simulators.", prize: "₹10,000" },
+        { id: "t2", name: "Student Learning Assist", description: "Curriculum assistant and interactive lab simulators.", prize: "₹10,000" },
       ],
       prizes: [
         { title: "Best Departmental Prototype", amount: "₹15,000", perks: "PREC Department Trophy + Incubation", rank: 1 },
@@ -348,7 +343,6 @@ async function main() {
       status: "ACCEPTED",
       studentType: "INTERNAL",
       collegeName: "Pravara Rural Engineering College, Loni",
-      needsAccommodation: false,
       customAnswers: { q1: "https://github.com/rohitshinde", q2: "Sugarcane health monitoring with IoT" },
     },
   });
@@ -361,7 +355,6 @@ async function main() {
       status: "ACCEPTED",
       studentType: "EXTERNAL",
       collegeName: "COEP Technological University, Pune",
-      needsAccommodation: true,
       customAnswers: { q1: "https://github.com/aditisharma", q2: "Vision pipeline for localized crop pathology" },
     },
   });
@@ -396,7 +389,7 @@ async function main() {
     },
   });
 
-  const sub = await prisma.submission.create({
+  await prisma.submission.create({
     data: {
       hackathonId: internalHack.id,
       teamId: liveTeam.id,
@@ -411,23 +404,13 @@ async function main() {
     },
   });
 
-  await prisma.judgeScore.create({
-    data: {
-      submissionId: sub.id,
-      judgeId: judgeUser.id,
-      criteriaScores: { innovation: 9, technicalDepth: 9, design: 8, pitch: 9 },
-      totalScore: 8.8,
-      feedback: "Outstanding application addressing local sugarcane crop diseases. Strong edge implementation.",
-    },
-  });
-
-  console.log("✅ Seed completed with Democratic Committee & Customizations!");
+  console.log("✅ Seed completed with Democratic Committee & Institutional Models!");
   console.log("Demo Accounts:");
   console.log(" - Rohit Shinde (Student & CESA Co-Manager): rohit.shinde@pravara.edu (pwd: password123)");
   console.log(" - Prof. S. M. Rokade (CESA Primary Owner/Manager): prof.rokade@pravaraengg.org.in (pwd: password123)");
   console.log(" - Sourabh Kulkarni (CESA Level-3 Coordinator): sourabh.k@pravara.edu (pwd: password123)");
   console.log(" - Aditi Sharma (Outside COEP Student): aditi.sharma@coep.ac.in (pwd: password123)");
-  console.log(" - Dr. V. R. Patil (Faculty Judge): dr.patil@pravaraengg.org.in (pwd: password123)");
+  console.log(" - Dr. V. R. Patil (HOD & Senior Faculty Mentor): dr.patil@pravaraengg.org.in (pwd: password123)");
 }
 
 main()

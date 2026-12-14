@@ -3,27 +3,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus:ring-1 focus:ring-ring",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
+          "border-transparent bg-primary text-primary-foreground hover:bg-primary/90",
         secondary:
           "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground border-border",
+          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        outline: "text-foreground border-border bg-background",
         success:
-          "border-emerald-500/30 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200",
+          "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
         warning:
-          "border-amber-500/30 bg-amber-500/15 text-amber-900 dark:text-amber-200",
+          "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
         purple:
-          "border-purple-500/30 bg-purple-500/15 text-purple-900 dark:text-purple-200",
+          "border-[#E9D5FF] bg-[#FAF5FF] text-[#6B21A8] dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800",
         blue:
-          "border-blue-500/30 bg-blue-500/15 text-blue-900 dark:text-blue-200",
+          "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF] dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
         rose:
-          "border-rose-500/30 bg-rose-500/15 text-rose-900 dark:text-rose-200",
+          "border-[#FECACA] bg-[#FDF2F2] text-[#8B0000] dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
       },
     },
     defaultVariants: {

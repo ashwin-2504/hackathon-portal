@@ -9,7 +9,7 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-3 md:col-span-2">
             <div className="flex items-center space-x-2">
-              <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+              <div className="h-8 w-8 rounded bg-primary text-primary-foreground flex items-center justify-center">
                 <GraduationCap className="h-5 w-5 text-amber-300" />
               </div>
               <span className="font-bold text-base text-foreground">

@@ -1,32 +1,22 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import {
-  Calendar,
-  MapPin,
-  Users,
-  Trophy,
-  ArrowRight,
-  Sparkles,
-  CheckCircle2,
-  Radio,
-  Clock,
-  ShieldCheck,
   Building2,
-  GraduationCap,
-  Globe2,
-  Lock,
+  LayoutDashboard,
+  Award,
+  CheckCircle2,
+  Calendar,
 } from "lucide-react";
-import { formatDate } from "@/lib/utils";
+import { HackathonCatalog } from "./hackathon-catalog";
+import { auth } from "@/lib/auth";
 
 async function getHackathons() {
   try {
     const hackathons = await db.hackathon.findMany({
       where: {
         status: {
-          in: ["REGISTRATION_OPEN", "HACKING_LIVE", "PUBLISHED", "COMPLETED"],
+          in: ["REGISTRATION_OPEN", "HACKING_LIVE", "PUBLISHED", "JUDGING", "COMPLETED", "ARCHIVED"],
         },
       },
       include: {
@@ -49,265 +39,151 @@ async function getHackathons() {
   return [];
 }
 
-export default async function HomePage() {
-  const hackathons = await getHackathons();
+export const revalidate = 10;
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "HACKING_LIVE":
-        return (
-          <Badge variant="rose" className="gap-1 text-[10px] font-bold uppercase tracking-wider animate-pulse">
-            <Radio className="h-3 w-3" />
-            Live Sprint
-          </Badge>
-        );
-      case "REGISTRATION_OPEN":
-        return (
-          <Badge variant="success" className="gap-1 text-[10px] font-bold uppercase tracking-wider">
-            <CheckCircle2 className="h-3 w-3" />
-            Registration Open
-          </Badge>
-        );
-      case "PUBLISHED":
-        return (
-          <Badge variant="warning" className="gap-1 text-[10px] font-bold uppercase tracking-wider">
-            <Clock className="h-3 w-3" />
-            Upcoming
-          </Badge>
-        );
-      case "COMPLETED":
-        return (
-          <Badge variant="blue" className="text-[10px] font-bold uppercase tracking-wider">
-            Concluded
-          </Badge>
-        );
-      default:
-        return null;
+export default async function HomePage() {
+  const [hackathons, session] = await Promise.all([
+    getHackathons(),
+    auth(),
+  ]);
+
+  const user = session?.user;
+  const isInternal = user?.studentType === "INTERNAL" || user?.role === "FACULTY" || user?.role === "ADMIN";
+
+  const activeCount = hackathons.filter(
+    (h) => h.status === "REGISTRATION_OPEN" || h.status === "HACKING_LIVE"
+  ).length;
+
+  let totalPrizeSum = 0;
+  let totalRegistrations = 0;
+  hackathons.forEach((h) => {
+    totalRegistrations += h._count?.registrations || 0;
+    if (Array.isArray(h.prizes)) {
+      h.prizes.forEach((p: any) => {
+        const numeric = parseInt(String(p?.amount || "").replace(/[^0-9]/g, ""), 10);
+        if (!isNaN(numeric) && numeric > 0) totalPrizeSum += numeric;
+      });
     }
-  };
+  });
 
   return (
-    <div className="flex flex-col min-h-screen">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-card to-background py-16 sm:py-20">
-        <div className="container relative z-10 px-4 sm:px-8 text-center max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-md border border-primary/20 bg-card px-4 py-1.5 text-xs font-semibold shadow-sm backdrop-blur">
-            <GraduationCap className="h-4 w-4 text-primary" />
-            <span className="text-primary font-bold">Pravara Rural Engineering College, Loni</span>
-            <span className="text-muted-foreground">&bull; NAAC &lsquo;A&rsquo; Grade</span>
-          </div>
+    <div className="flex flex-col min-h-screen bg-background">
+      {/* Formal Academic Masthead (Corporate Institutional Modernism) */}
+      <section className="border-b border-border bg-muted/30 py-8">
+        <div className="container px-4 sm:px-8 max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            {/* Left Masthead Text Block */}
+            <div className="lg:col-span-8 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-primary text-primary-foreground rounded-xs">
+                  PREC Loni Academic Directorate
+                </span>
+                <span className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                  Dean Academics &amp; R&amp;D Office
+                </span>
+                <span className="text-xs text-muted-foreground hidden sm:inline">&bull; Autonomous College</span>
+              </div>
 
-          <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-foreground leading-[1.12]">
-            Empowering Campus & <br />
-            <span className="text-primary underline decoration-amber-400 decoration-wavy decoration-2">
-              State-Level Innovators
-            </span>
-          </h1>
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground font-serif">
+                Collegiate Hackathons &amp; Competitions Directory
+              </h1>
 
-          <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            The unified hackathon hub of Pravara Rural Engineering College (PREC), Loni. Hosting departmental hackathons for our campus students as well as flagship state competitions welcoming outside universities.
-          </p>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
+                Official repository for inter-collegiate engineering hackathons, departmental sprints, and prototype design challenges. Governed under Pravara Rural Education Society academic standards.
+              </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <Button asChild size="lg" className="h-11 px-8 font-bold shadow-md text-xs sm:text-sm">
-              <a href="#explore">
-                Explore Hackathons
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </a>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="h-11 px-8 font-bold text-xs sm:text-sm border-primary/30"
-            >
-              <a href="#about-campus">Campus Facilities & Accommodations</a>
-            </Button>
-          </div>
-
-          {/* Institutional Highlights */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 border-t pt-8 mt-10 max-w-3xl mx-auto text-left">
-            <div className="bg-card p-3 rounded-lg border shadow-xs">
-              <p className="text-xl font-bold text-primary">10 Branches</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Engineering Depts</p>
-            </div>
-            <div className="bg-card p-3 rounded-lg border shadow-xs">
-              <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">Inter-College</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Outside Students Welcome</p>
-            </div>
-            <div className="bg-card p-3 rounded-lg border shadow-xs">
-              <p className="text-xl font-bold text-amber-600 dark:text-amber-400">₹75,000+</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">State Hackathon Prizes</p>
-            </div>
-            <div className="bg-card p-3 rounded-lg border shadow-xs">
-              <p className="text-xl font-bold text-foreground">Free Lodging</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">PREC Campus Hostel</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Hackathons Feed */}
-      <section id="explore" className="py-14 container px-4 sm:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4 border-b pb-4">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              Campus Competitions & State Hackathons
-            </h2>
-            <p className="text-muted-foreground text-xs sm:text-sm mt-1">
-              Filter by eligibility (Open to Outside Universities vs. Internal PREC Students)
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" asChild className="text-xs">
-              <Link href="/dashboard">My Registrations & Squads</Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* Hackathon Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {hackathons.map((hackathon: any) => {
-            const isLive = hackathon.status === "HACKING_LIVE";
-            const prizePool =
-              Array.isArray(hackathon.prizes) && hackathon.prizes.length > 0
-                ? hackathon.prizes[0]?.amount || "₹35,000"
-                : "₹25,000";
-
-            const isOpenToAll = hackathon.audience === "ALL_COLLEGES";
-
-            return (
-              <Card
-                key={hackathon.id}
-                className="group flex flex-col overflow-hidden border bg-card transition-all duration-200 hover:shadow-md hover:border-primary/50"
-              >
-                {/* Banner Image */}
-                <div className="relative aspect-video w-full overflow-hidden bg-muted">
-                  <img
-                    src={
-                      hackathon.bannerUrl ||
-                      "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80"
-                    }
-                    alt={hackathon.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute top-3 right-3">{getStatusBadge(hackathon.status)}</div>
-                  <div className="absolute top-3 left-3">
-                    {isOpenToAll ? (
-                      <Badge variant="purple" className="gap-1 text-[10px] font-bold shadow-xs">
-                        <Globe2 className="h-3 w-3" /> Open to All Colleges
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning" className="gap-1 text-[10px] font-bold shadow-xs">
-                        <Lock className="h-3 w-3" /> PREC Loni Only
-                      </Badge>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {user ? (
+                  <>
+                    <Button asChild variant="outline" size="sm" className="rounded-xs text-xs font-semibold no-underline h-8">
+                      <Link href="/dashboard" className="flex items-center gap-1.5 no-underline">
+                        <LayoutDashboard className="h-3.5 w-3.5 text-primary" />
+                        {user.role === "FACULTY" ? "Faculty Console" : "My Dashboard"}
+                      </Link>
+                    </Button>
+                    {isInternal && (
+                      <Button asChild size="sm" className="rounded-xs text-xs font-bold no-underline h-8 bg-primary text-white hover:bg-primary/90">
+                        <Link href="/organizer/dashboard" className="flex items-center gap-1.5 no-underline">
+                          <Building2 className="h-3.5 w-3.5" />
+                          Department Hub
+                        </Link>
+                      </Button>
                     )}
+                  </>
+                ) : (
+                  <>
+                    <Button asChild variant="outline" size="sm" className="rounded-xs text-xs font-semibold no-underline h-8">
+                      <Link href="/login" className="no-underline">Sign In</Link>
+                    </Button>
+                    <Button asChild size="sm" className="rounded-xs text-xs font-bold no-underline h-8 bg-primary text-white hover:bg-primary/90">
+                      <Link href="/register" className="no-underline">Register Account</Link>
+                    </Button>
+                  </>
+                )}
+                <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium pl-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  SPPU &amp; AICTE Activity Credit Recognized
+                </span>
+              </div>
+            </div>
+
+            {/* Right Summary Highlights Card */}
+            <div className="lg:col-span-4 bg-card border border-border p-4 rounded-md space-y-3 shadow-2xs">
+              <div className="border-b border-border pb-2 flex justify-between items-center">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Directory Telemetry
+                </span>
+                <span className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-xs">
+                  Academic Year 2026-27
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="border-l-2 border-primary pl-2.5">
+                  <div className="text-xl font-bold font-mono text-primary tabular-nums">
+                    {String(activeCount).padStart(2, "0")}
                   </div>
-                  <div className="absolute bottom-3 left-3">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-card/95 px-2.5 py-1 text-xs font-bold text-foreground border shadow-xs">
-                      <Trophy className="h-3.5 w-3.5 text-amber-500" />
-                      {prizePool} Top Prize
-                    </span>
+                  <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    Active Sprints
                   </div>
                 </div>
 
-                <CardHeader className="p-5 pb-3">
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-muted-foreground mb-1">
-                    <span className="font-semibold text-primary truncate">
-                      {hackathon.department || "Engineering Dept"}
-                    </span>
-                    <span className="truncate">&bull; {hackathon.committee?.name}</span>
+                <div className="border-l-2 border-amber-600 pl-2.5">
+                  <div className="text-xl font-bold font-mono text-amber-700 dark:text-amber-400 tabular-nums">
+                    {totalPrizeSum > 0 ? `₹${totalPrizeSum.toLocaleString("en-IN")}` : `${totalRegistrations}`}
                   </div>
-                  <h3 className="font-bold text-lg leading-snug group-hover:text-primary transition-colors">
-                    <Link href={`/hackathons/${hackathon.slug}`}>{hackathon.title}</Link>
-                  </h3>
-                  <p className="line-clamp-2 text-xs text-muted-foreground mt-1 leading-relaxed">
-                    {hackathon.tagline}
-                  </p>
-                </CardHeader>
-
-                <CardContent className="p-5 pt-0 space-y-2 text-xs text-muted-foreground flex-1">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Hacking: {formatDate(hackathon.hackingStart)}</span>
+                  <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    {totalPrizeSum > 0 ? "Sanctioned Grants" : "Total Registrations"}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span className="truncate">{hackathon.venue || "PREC Campus, Loni"}</span>
+                </div>
+
+                <div className="border-l-2 border-slate-400 pl-2.5">
+                  <div className="text-xl font-bold font-mono text-foreground tabular-nums">
+                    10 Depts
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Users className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>
-                      Squads: {hackathon.minTeamSize}&ndash;{hackathon.maxTeamSize} Hackers &bull;{" "}
-                      {hackathon._count?.registrations || 0} Registered
-                    </span>
+                  <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    Technical Chapters
                   </div>
-                </CardContent>
+                </div>
 
-                <CardFooter className="p-5 pt-0 border-t bg-muted/20 flex gap-2">
-                  <Button
-                    asChild
-                    className="w-full text-xs font-bold"
-                    variant={isLive ? "destructive" : "default"}
-                    size="sm"
-                  >
-                    <Link href={isLive ? `/hackathons/${hackathon.slug}/live` : `/hackathons/${hackathon.slug}`}>
-                      {isLive ? "Enter Live Hack Portal" : "View Details & Register"}
-                    </Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Pravara Campus & Infrastructure Feature */}
-      <section id="about-campus" className="border-t bg-card py-14">
-        <div className="container px-4 sm:px-8 max-w-5xl mx-auto space-y-8">
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Why Participate at Pravara Rural Engineering College?
-            </h2>
-            <p className="text-muted-foreground text-xs sm:text-sm">
-              World-class technical infrastructure nestled in a tranquil, eco-friendly campus
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-xl border bg-background p-5 space-y-2.5 shadow-xs">
-              <div className="h-9 w-9 rounded-lg badge-pastel-blue flex items-center justify-center font-bold">
-                1
+                <div className="border-l-2 border-emerald-600 pl-2.5">
+                  <div className="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    Verified
+                  </div>
+                  <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                    On-Desk Verification
+                  </div>
+                </div>
               </div>
-              <h3 className="font-bold text-base text-foreground">Free On-Campus Hostel Stay</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Outside university students traveling to Loni receive complimentary lodging in PREC campus hostels with 24/7 security, power backup, and Wi-Fi.
-              </p>
-            </div>
-
-            <div className="rounded-xl border bg-background p-5 space-y-2.5 shadow-xs">
-              <div className="h-9 w-9 rounded-lg badge-pastel-amber flex items-center justify-center font-bold">
-                2
-              </div>
-              <h3 className="font-bold text-base text-foreground">State-of-the-Art Labs & IoT Center</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Central Computing Facility, Advanced AI Lab, Robotics & Drone Workshop, and high-speed gigabit fiber internet active all night during sprints.
-              </p>
-            </div>
-
-            <div className="rounded-xl border bg-background p-5 space-y-2.5 shadow-xs">
-              <div className="h-9 w-9 rounded-lg badge-pastel-emerald flex items-center justify-center font-bold">
-                3
-              </div>
-              <h3 className="font-bold text-base text-foreground">PRES Incubation & Seed Grants</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Top winning prototypes receive direct incubation support and seed funding through the Pravara Rural Education Society innovation cell.
-              </p>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Main Hackathon Directory & Filterable Catalog */}
+      <main id="explore" className="container px-4 sm:px-8 max-w-7xl mx-auto py-8 flex-1">
+        <HackathonCatalog initialHackathons={hackathons} />
+      </main>
     </div>
   );
 }

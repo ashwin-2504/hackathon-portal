@@ -26,6 +26,15 @@ interface FormProps {
   tracks: any[];
 }
 
+function normalizeUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
 export function ProjectSubmissionForm({
   hackathonId,
   teamId,
@@ -49,6 +58,16 @@ export function ProjectSubmissionForm({
     e.preventDefault();
     setIsSubmitting(true);
 
+    const finalDemoUrl = normalizeUrl(demoUrl);
+    const finalRepoUrl = normalizeUrl(repoUrl);
+    const finalVideoUrl = normalizeUrl(videoUrl);
+    const finalDeckUrl = normalizeUrl(deckUrl);
+
+    setDemoUrl(finalDemoUrl);
+    setRepoUrl(finalRepoUrl);
+    setVideoUrl(finalVideoUrl);
+    setDeckUrl(finalDeckUrl);
+
     try {
       const res = await submitProject({
         hackathonId,
@@ -57,10 +76,10 @@ export function ProjectSubmissionForm({
         tagline,
         description,
         track,
-        demoUrl,
-        repoUrl,
-        videoUrl,
-        deckUrl,
+        demoUrl: finalDemoUrl,
+        repoUrl: finalRepoUrl,
+        videoUrl: finalVideoUrl,
+        deckUrl: finalDeckUrl,
       });
 
       if (res.error) {
@@ -154,6 +173,7 @@ export function ProjectSubmissionForm({
                 placeholder="https://github.com/..."
                 value={repoUrl}
                 onChange={(e) => setRepoUrl(e.target.value)}
+                onBlur={(e) => setRepoUrl(normalizeUrl(e.target.value))}
                 disabled={isSubmitting}
               />
             </div>
@@ -169,6 +189,7 @@ export function ProjectSubmissionForm({
                 placeholder="https://my-project.vercel.app"
                 value={demoUrl}
                 onChange={(e) => setDemoUrl(e.target.value)}
+                onBlur={(e) => setDemoUrl(normalizeUrl(e.target.value))}
                 disabled={isSubmitting}
               />
             </div>
@@ -184,6 +205,7 @@ export function ProjectSubmissionForm({
                 placeholder="https://youtube.com/watch?v=... or Loom"
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
+                onBlur={(e) => setVideoUrl(normalizeUrl(e.target.value))}
                 disabled={isSubmitting}
               />
             </div>
@@ -199,6 +221,7 @@ export function ProjectSubmissionForm({
                 placeholder="https://canva.com/... or Google Slides"
                 value={deckUrl}
                 onChange={(e) => setDeckUrl(e.target.value)}
+                onBlur={(e) => setDeckUrl(normalizeUrl(e.target.value))}
                 disabled={isSubmitting}
               />
             </div>

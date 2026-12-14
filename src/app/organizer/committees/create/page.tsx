@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,10 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { createCommittee } from "@/app/actions/committee";
 import { toast } from "sonner";
-import { Users, ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
+import { Users, ArrowRight, ArrowLeft, ShieldCheck, Building2 } from "lucide-react";
 
 export default function CreateCommitteePage() {
   const router = useRouter();
+  const { data: session } = useSession();
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -22,10 +24,32 @@ export default function CreateCommitteePage() {
   const [contactEmail, setContactEmail] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
+
+  if (session?.user?.studentType === "EXTERNAL") {
+    return (
+      <div className="container max-w-lg py-20 px-4 text-center">
+        <Card className="border bg-card p-8 space-y-4 shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Building2 className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold text-foreground">PREC Internal Portal</h2>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Department committee registration is restricted to Pravara Rural Engineering College faculty and enrolled students. External participants can explore open events and manage teams from the Student Dashboard.
+          </p>
+          <div className="pt-2">
+            <Button asChild size="sm" className="font-bold text-xs">
+              <Link href="/dashboard">Go to Student Dashboard</Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const handleNameChange = (val: string) => {
     setName(val);
-    if (!slug) {
+    if (!isSlugManuallyEdited) {
       setSlug(
         val
           .toLowerCase()
@@ -52,7 +76,7 @@ export default function CreateCommitteePage() {
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success("Committee formed successfully! You are the primary Owner.");
+        toast.success("Committee created successfully.");
         router.push("/organizer/dashboard");
       }
     } catch {
@@ -76,10 +100,10 @@ export default function CreateCommitteePage() {
           Pravara Rural Engineering College, Loni
         </span>
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-          Form a Democratic Committee / Association
+          Create Department Committee
         </h1>
         <p className="text-xs text-muted-foreground mt-1">
-          Create an organizing committee (e.g., CESA, ITSA, AI Society) without needing a separate shared club login. As the creator, you can invite co-managers, coordinators, and transfer primary leadership democratically at any time.
+          Register a departmental organizing body or student association to host college and state-level hackathons.
         </p>
       </div>
 
@@ -87,10 +111,10 @@ export default function CreateCommitteePage() {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-bold flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Committee Information
+            Committee Details
           </CardTitle>
           <CardDescription className="text-xs">
-            Assigned to Pravara Rural Engineering College departments
+            Specify committee identity, department affiliation, and official contact details
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -136,7 +160,10 @@ export default function CreateCommitteePage() {
                   id="slug"
                   placeholder="cesa-computer"
                   value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
+                  onChange={(e) => {
+                    setSlug(e.target.value);
+                    setIsSlugManuallyEdited(true);
+                  }}
                   required
                   disabled={isSubmitting}
                   className="text-xs font-mono"
@@ -186,7 +213,7 @@ export default function CreateCommitteePage() {
 
             <div className="pt-2">
               <Button type="submit" className="w-full gap-2 font-bold text-xs" disabled={isSubmitting}>
-                {isSubmitting ? "Creating Committee..." : "Create Committee & Become Owner"}
+                {isSubmitting ? "Creating Committee..." : "Create Committee"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>

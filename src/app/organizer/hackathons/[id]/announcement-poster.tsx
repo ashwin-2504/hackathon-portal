@@ -54,7 +54,7 @@ export function AnnouncementPoster({ hackathonId }: { hackathonId: string }) {
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-bold flex items-center gap-2">
           <Send className="h-4 w-4 text-primary" />
-          Broadcast Real-Time Update to Hackers
+          Broadcast Announcement to Participants
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -64,7 +64,7 @@ export function AnnouncementPoster({ hackathonId }: { hackathonId: string }) {
               <Label htmlFor="annTitle" className="text-xs font-semibold">Broadcast Headline *</Label>
               <Input
                 id="annTitle"
-                placeholder="e.g. Wi-Fi Switch 2 Active / CCF Terminal Desks Open / Jury Round 1"
+                placeholder="e.g. Wi-Fi Switch 2 Active / CCF Terminal Desks Open / Evaluation Round"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -94,7 +94,7 @@ export function AnnouncementPoster({ hackathonId }: { hackathonId: string }) {
                     Campus & Lab Logistics
                   </SelectItem>
                   <SelectItem value={AnnouncementCategory.MENTORSHIP}>
-                    Mentorship & Jury
+                    Mentorship & Guidelines
                   </SelectItem>
                   <SelectItem value={AnnouncementCategory.SCHEDULE}>
                     Schedule Timeline Shift

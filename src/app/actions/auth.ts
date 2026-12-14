@@ -3,6 +3,22 @@
 import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { UserRole, StudentType } from "@prisma/client";
+import { unstable_cache, revalidateTag } from "next/cache";
+
+const getCachedExternalUsers = unstable_cache(
+  async () => {
+    return db.user.groupBy({
+      by: ["collegeName"],
+      where: {
+        studentType: StudentType.EXTERNAL,
+        collegeName: { not: "" },
+      },
+      _count: { collegeName: true },
+    });
+  },
+  ["external-colleges-cache"],
+  { revalidate: 300, tags: ["external-colleges-cache"] }
+);
 
 export interface RegisterResult {
   success?: boolean;
@@ -21,27 +37,20 @@ export interface CollegeSuggestion {
  */
 export async function getRegisteredCollegeSuggestions(query?: string): Promise<CollegeSuggestion[]> {
   try {
-    // 1. Fetch college names from registered outside students
-    const registeredUsers = await db.user.findMany({
-      where: {
-        studentType: StudentType.EXTERNAL,
-        collegeName: {
-          not: "",
-        },
-      },
-      select: {
-        collegeName: true,
-      },
-    });
+    // 1. Fetch aggregated college names from registered outside students
+    const registeredGroups = await getCachedExternalUsers();
 
     const frequencyMap = new Map<string, number>();
-    for (const u of registeredUsers) {
-      const trimmed = u.collegeName?.trim();
+    for (const group of registeredGroups) {
+      const trimmed = group.collegeName?.trim();
       if (
         trimmed &&
         !trimmed.toLowerCase().includes("pravara rural engineering college")
       ) {
-        frequencyMap.set(trimmed, (frequencyMap.get(trimmed) || 0) + 1);
+        frequencyMap.set(
+          trimmed,
+          (frequencyMap.get(trimmed) || 0) + (group._count?.collegeName || 1)
+        );
       }
     }
 
@@ -139,7 +148,17 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
       String(formData.get("collegeCity") || "").trim() ||
       (studentType === StudentType.INTERNAL ? "Loni" : "Pune");
     const collegeState = String(formData.get("collegeState") || "").trim() || "Maharashtra";
-    const graduationYear = 2026;
+
+    // Parse and validate graduationYear from formData
+    const rawGraduationYear = formData.get("graduationYear");
+    let graduationYear = 2026;
+    if (rawGraduationYear !== null && rawGraduationYear !== undefined && String(rawGraduationYear).trim() !== "") {
+      const parsed = parseInt(String(rawGraduationYear).trim(), 10);
+      if (isNaN(parsed) || parsed < 1980 || parsed > 2100) {
+        return { error: "Please enter a valid 4-digit graduation year (e.g. 2026)." };
+      }
+      graduationYear = parsed;
+    }
 
     // Check for existing user with this email
     const existingUser = await db.user.findUnique({
@@ -169,6 +188,11 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
         collegeState,
       },
     });
+
+    // Revalidate external colleges suggestions cache if an outside student registered
+    if (studentType === StudentType.EXTERNAL) {
+      revalidateTag("external-colleges-cache");
+    }
 
     return { success: true };
   } catch (err: any) {

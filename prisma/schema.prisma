@@ -4,7 +4,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
 }
 
 enum UserRole {
@@ -42,6 +43,8 @@ enum HackathonStatus {
   HACKING_LIVE
   JUDGING
   COMPLETED
+  CANCELLED
+  ARCHIVED
 }
 
 enum RegistrationStatus {
@@ -49,6 +52,7 @@ enum RegistrationStatus {
   ACCEPTED
   CHECKED_IN
   REJECTED
+  WITHDRAWN
 }
 
 enum TeamRole {
@@ -89,8 +93,9 @@ model User {
   committeeMembers CommitteeMember[]
   teamMembers      TeamMember[]
   registrations    Registration[]
-  judgeScores      JudgeScore[]
+  ledTeams         Team[]            @relation("TeamLeader")
 
+  @@index([studentType, collegeName])
   @@map("users")
 }
 
@@ -111,6 +116,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@index([userId])
   @@map("accounts")
 }
 
@@ -120,6 +126,8 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 
   @@map("sessions")
 }
@@ -163,6 +171,8 @@ model CommitteeMember {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([committeeId, userId])
+  @@index([userId])
+  @@index([userId, role])
   @@map("committee_members")
 }
 
@@ -207,16 +217,21 @@ model Hackathon {
   customQuestions    Json @default("[]") // [{ id, label, type, required, options }]
   rules              String? @db.Text
   faqs               Json?   @default("[]")
+  results            Json? // Declared results and winners
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  completedAt DateTime?
+  archivedAt  DateTime?
 
-  committee     Committee      @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  committee     Committee      @relation(fields: [committeeId], references: [id], onDelete: Restrict)
   registrations Registration[]
   teams         Team[]
   submissions   Submission[]
   announcements Announcement[]
 
+  @@index([status, createdAt])
+  @@index([committeeId])
   @@map("hackathons")
 }
 
@@ -231,10 +246,15 @@ model Team {
   updatedAt       DateTime @updatedAt
 
   hackathon     Hackathon      @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  leader        User           @relation("TeamLeader", fields: [leaderId], references: [id], onDelete: Restrict)
   members       TeamMember[]
   registrations Registration[]
   submission    Submission?
 
+  @@unique([hackathonId, name])
+
+  @@index([hackathonId])
+  @@index([leaderId])
   @@map("teams")
 }
 
@@ -249,6 +269,7 @@ model TeamMember {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, userId])
+  @@index([userId])
   @@map("team_members")
 }
 
@@ -261,7 +282,6 @@ model Registration {
   studentType         StudentType        @default(INTERNAL)
   collegeName         String             @default("Pravara Rural Engineering College, Loni")
   qrCodeSecret        String             @unique @default(cuid())
-  needsAccommodation  Boolean            @default(false)
   customAnswers       Json?              @default("{}")
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
@@ -271,6 +291,10 @@ model Registration {
   team      Team?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
 
   @@unique([hackathonId, userId])
+  @@index([userId])
+  @@index([teamId])
+  @@index([hackathonId, status])
+  @@index([hackathonId, createdAt])
   @@map("registrations")
 }
 
@@ -291,25 +315,9 @@ model Submission {
 
   hackathon Hackathon    @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
   team      Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  scores    JudgeScore[]
 
+  @@index([hackathonId])
   @@map("submissions")
-}
-
-model JudgeScore {
-  id             String   @id @default(cuid())
-  submissionId   String
-  judgeId        String
-  criteriaScores Json     @default("{}")
-  totalScore     Float    @default(0)
-  feedback       String?  @db.Text
-  createdAt      DateTime @default(now())
-
-  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  judge      User       @relation(fields: [judgeId], references: [id], onDelete: Cascade)
-
-  @@unique([submissionId, judgeId])
-  @@map("judge_scores")
 }
 
 model Announcement {
@@ -323,5 +331,7 @@ model Announcement {
 
   hackathon Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
 
+  @@index([hackathonId, isPinned, createdAt])
   @@map("announcements")
 }
+

@@ -40,7 +40,7 @@ function RegisterForm() {
   // Institution affiliation
   const [studentType, setStudentType] = useState<string>(initialStudentType);
   const [collegeName, setCollegeName] = useState("");
-  const [department, setDepartment] = useState("Computer Engineering");
+  const [department, setDepartment] = useState(initialStudentType === "EXTERNAL" ? "" : "Computer Engineering");
 
   // Auto-suggestion state
   const [suggestions, setSuggestions] = useState<CollegeSuggestion[]>([]);
@@ -146,9 +146,15 @@ function RegisterForm() {
       return;
     }
 
-    if (studentType === "EXTERNAL" && !collegeName.trim()) {
-      setErrorMsg("Please enter your College or University name.");
-      return;
+    if (studentType === "EXTERNAL") {
+      if (!collegeName.trim()) {
+        setErrorMsg("Please enter your College or University name.");
+        return;
+      }
+      if (!department.trim()) {
+        setErrorMsg("Please enter your branch or department.");
+        return;
+      }
     }
 
     setIsPending(true);
@@ -269,6 +275,9 @@ function RegisterForm() {
                 onClick={() => {
                   setStudentType("INTERNAL");
                   setShowDropdown(false);
+                  if (!department) {
+                    setDepartment("Computer Engineering");
+                  }
                 }}
               >
                 <Building2 className="h-3.5 w-3.5" />
@@ -284,6 +293,9 @@ function RegisterForm() {
                 onClick={() => {
                   setStudentType("EXTERNAL");
                   setShowDropdown(true);
+                  if (department === "Computer Engineering") {
+                    setDepartment("");
+                  }
                 }}
               >
                 <Globe2 className="h-3.5 w-3.5" />
@@ -292,7 +304,8 @@ function RegisterForm() {
             </div>
 
             {studentType === "EXTERNAL" ? (
-              <div className="space-y-1.5 pt-1 relative" ref={dropdownRef}>
+              <>
+                <div className="space-y-1.5 pt-1 relative" ref={dropdownRef}>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="collegeName" className="text-xs font-semibold">
                     College / University Name *
@@ -305,7 +318,6 @@ function RegisterForm() {
                 <div className="relative">
                   <Input
                     id="collegeName"
-                    list="registered-colleges"
                     placeholder="Type college name (e.g. COEP, PICT, VIIT, SPPU)..."
                     value={collegeName}
                     onChange={(e) => {
@@ -333,12 +345,7 @@ function RegisterForm() {
                   )}
                 </div>
 
-                {/* Native datalist fallback */}
-                <datalist id="registered-colleges">
-                  {suggestions.map((s, idx) => (
-                    <option key={idx} value={s.name} />
-                  ))}
-                </datalist>
+                
 
                 {/* Interactive Auto-Suggestion Dropdown */}
                 {showDropdown && filteredSuggestions.length > 0 && (
@@ -388,6 +395,22 @@ function RegisterForm() {
                   </div>
                 )}
               </div>
+
+              <div className="space-y-1.5 pt-1">
+                <Label htmlFor="externalDepartment" className="text-xs font-semibold">
+                  Branch / Department *
+                </Label>
+                <Input
+                  id="externalDepartment"
+                  placeholder="e.g. Computer Science, IT, Mechanical, etc."
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  required
+                  disabled={isPending}
+                  className="text-xs"
+                />
+              </div>
+            </>
             ) : (
               <div className="space-y-1.5 pt-1">
                 <Label htmlFor="department" className="text-xs font-semibold">

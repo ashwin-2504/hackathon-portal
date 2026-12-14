@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import {
   ShieldCheck,
   PlusCircle,
@@ -29,20 +28,32 @@ export default async function OrganizerDashboardPage() {
     redirect("/login?callbackUrl=/organizer/dashboard");
   }
 
-  let userProfile: any = null;
+  // Outside / external college participants cannot manage PREC departmental committees
+  if (session.user.studentType === "EXTERNAL") {
+    return (
+      <div className="container max-w-lg py-20 px-4 text-center">
+        <Card className="border bg-card p-8 space-y-4 shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Building2 className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold text-foreground">PREC Department Portal</h2>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            The Department &amp; Committee Hub is reserved for Pravara Rural Engineering College student associations (e.g. CESA, ITSA) and faculty coordinators. As an outside university participant, you can view your registered hackathons and manage your team in the Student Dashboard.
+          </p>
+          <div className="pt-2">
+            <Button asChild size="sm" className="font-bold text-xs">
+              <Link href="/dashboard">Go to Student Dashboard</Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   let committeeMemberships: any[] = [];
 
   try {
-    userProfile = await db.user.findFirst({
-      where: {
-        OR: [
-          session.user.id ? { id: session.user.id } : undefined,
-          session.user.email ? { email: String(session.user.email).toLowerCase().trim() } : undefined,
-        ].filter(Boolean) as any,
-      },
-    });
-
-    const userId = userProfile?.id || session.user.id;
+    const userId = session.user.id;
 
     if (userId) {
       committeeMemberships = await db.committeeMember.findMany({
@@ -67,12 +78,12 @@ export default async function OrganizerDashboardPage() {
   }
 
   // Aggregate hackathons across all committees user is a member of
-  const allCommittees = committeeMemberships.map((m) => m.committee);
+  const allCommittees = (committeeMemberships || []).map((m) => m.committee).filter(Boolean);
   const allHackathons = allCommittees.flatMap((c) =>
-    c.hackathons.map((h: any) => ({ ...h, committeeName: c.name }))
+    (c.hackathons || []).map((h: any) => ({ ...h, committeeName: c.name }))
   );
 
-  const totalHackers = allHackathons.reduce((acc, h) => acc + (h._count?.registrations || 0), 0);
+  const totalRegistrations = allHackathons.reduce((acc, h) => acc + (h._count?.registrations || 0), 0);
   const totalTeams = allHackathons.reduce((acc, h) => acc + (h._count?.teams || 0), 0);
   const totalSubmissions = allHackathons.reduce((acc, h) => acc + (h._count?.submissions || 0), 0);
 
@@ -83,13 +94,13 @@ export default async function OrganizerDashboardPage() {
         <div>
           <div className="flex items-center gap-2">
             <span className="badge-pastel-blue text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-sm">
-              Democratic Committee Portal
+              Department Administration
             </span>
             <span className="text-muted-foreground">&bull;</span>
             <span className="text-xs text-muted-foreground font-semibold">Pravara Rural Engineering College</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground mt-1">
-            Department & Committee Hub
+            Department &amp; Committee Hub
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             Logged in as <strong className="text-foreground">{session.user.name}</strong> &bull; Member of{" "}
@@ -97,15 +108,16 @@ export default async function OrganizerDashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs font-bold">
-            <Link href="/organizer/committees/create">
-              <Users className="h-4 w-4 text-primary" />
-              Form New Committee
-            </Link>
-          </Button>
-
-          {allCommittees.length > 0 && (
+        {/* Context-aware CTA button: If user already has committees, don't scream 'Form New Committee' at them */}
+        <div className="flex items-center gap-2">
+          {allCommittees.length === 0 ? (
+            <Button asChild size="sm" className="gap-1.5 font-bold shadow-xs text-xs">
+              <Link href="/organizer/committees/create">
+                <Users className="h-4 w-4" />
+                Create Committee
+              </Link>
+            </Button>
+          ) : (
             <Button asChild size="sm" className="gap-1.5 font-bold shadow-xs text-xs">
               <Link href="/organizer/hackathons/create">
                 <PlusCircle className="h-4 w-4" />
@@ -124,23 +136,23 @@ export default async function OrganizerDashboardPage() {
             <CardTitle className="text-2xl font-black text-foreground">{allCommittees.length}</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-1 text-[11px] text-muted-foreground">
-            Democratic Associations
+            Active Committees
           </CardContent>
         </Card>
 
         <Card className="border bg-card shadow-xs">
           <CardHeader className="p-4 pb-1">
             <CardDescription className="text-xs font-semibold">Total Registrants</CardDescription>
-            <CardTitle className="text-2xl font-black text-primary">{totalHackers}</CardTitle>
+            <CardTitle className="text-2xl font-black text-primary">{totalRegistrations}</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-1 text-[11px] text-muted-foreground">
-            Enrolled Hackers
+            Registered Participants
           </CardContent>
         </Card>
 
         <Card className="border bg-card shadow-xs">
           <CardHeader className="p-4 pb-1">
-            <CardDescription className="text-xs font-semibold">Active Squads</CardDescription>
+            <CardDescription className="text-xs font-semibold">Active Teams</CardDescription>
             <CardTitle className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
               {totalTeams}
             </CardTitle>
@@ -177,28 +189,25 @@ export default async function OrganizerDashboardPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" />
-            Your Committees & Leadership Roles ({allCommittees.length})
+            Your Department Committees ({allCommittees.length})
           </h2>
-          <Button asChild variant="ghost" size="sm" className="text-xs text-primary font-bold">
-            <Link href="/organizer/committees/create">+ Create Committee</Link>
-          </Button>
+          
         </div>
 
         {allCommittees.length === 0 ? (
           <Card className="border-dashed p-8 text-center bg-card">
             <h3 className="font-bold text-sm text-foreground">You are not a member of any committee yet</h3>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              Create an organizing committee for your department (e.g. CESA, ITSA, AI Society) or ask a committee manager to add your email.
+              Create an organizing committee for your department (e.g. CESA, ITSA, AI Society) or ask an existing committee manager to add your account.
             </p>
             <Button asChild size="sm" className="mt-4 text-xs font-bold">
-              <Link href="/organizer/committees/create">Form First Committee</Link>
+              <Link href="/organizer/committees/create">Create First Committee</Link>
             </Button>
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {committeeMemberships.map((m) => {
               const comm = m.committee;
-              const isOwner = m.role === "OWNER";
               const roleBadgeClass =
                 m.role === "OWNER"
                   ? "badge-pastel-amber"
@@ -232,7 +241,7 @@ export default async function OrganizerDashboardPage() {
                     <Button asChild size="sm" variant="outline" className="text-xs font-semibold">
                       <Link href={`/organizer/committees/${comm.id}`}>
                         <Settings className="h-3.5 w-3.5 mr-1 text-primary" />
-                        Manage Committee & Leadership
+                        Manage Committee &amp; Roles
                       </Link>
                     </Button>
                   </div>
@@ -296,7 +305,7 @@ export default async function OrganizerDashboardPage() {
                     </h3>
 
                     <p className="text-xs text-muted-foreground">
-                      {hack._count?.registrations || 0} Registrations &bull; {hack._count?.teams || 0} Squads &bull;{" "}
+                      {hack._count?.registrations || 0} Registrations &bull; {hack._count?.teams || 0} Teams &bull;{" "}
                       {hack._count?.submissions || 0} Submissions
                     </p>
                   </div>
@@ -310,7 +319,7 @@ export default async function OrganizerDashboardPage() {
                     <Button asChild size="sm" className="gap-1.5 text-xs font-bold">
                       <Link href={`/organizer/hackathons/${hack.id}`}>
                         <Settings className="h-3.5 w-3.5" />
-                        Manage Event & Check-In
+                        Manage Event &amp; Check-In
                       </Link>
                     </Button>
                   </div>

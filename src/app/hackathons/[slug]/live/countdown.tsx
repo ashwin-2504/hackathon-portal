@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 
 export function LiveCountdown({ targetDate }: { targetDate: Date | string }) {
   const [timeLeft, setTimeLeft] = useState<{
@@ -9,14 +10,22 @@ export function LiveCountdown({ targetDate }: { targetDate: Date | string }) {
     minutes: number;
     seconds: number;
   }>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  const [isConcluded, setIsConcluded] = useState(false);
 
   useEffect(() => {
     const end = new Date(targetDate).getTime();
 
     const updateTimer = () => {
       const now = new Date().getTime();
-      const diff = Math.max(0, end - now);
+      const diff = end - now;
 
+      if (diff <= 0) {
+        setIsConcluded(true);
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        return;
+      }
+
+      setIsConcluded(false);
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
       const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
@@ -29,6 +38,15 @@ export function LiveCountdown({ targetDate }: { targetDate: Date | string }) {
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
   }, [targetDate]);
+
+  if (isConcluded) {
+    return (
+      <div className="flex items-center gap-2 px-4 py-2 rounded-lg badge-pastel-rose shadow-2xs">
+        <CheckCircle2 className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+        <span className="text-xs font-bold uppercase tracking-wider">Sprint Concluded</span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center gap-2">

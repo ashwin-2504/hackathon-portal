@@ -10,7 +10,8 @@
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node prisma/seed.js",
+    "test": "node --experimental-strip-types --test tests/workflows.test.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",

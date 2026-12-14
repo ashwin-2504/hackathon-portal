@@ -32,7 +32,10 @@ import { toast } from "sonner";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const rawCallbackUrl = searchParams.get("callbackUrl");
+  const callbackUrl = rawCallbackUrl && rawCallbackUrl.startsWith("/") && !rawCallbackUrl.startsWith("//")
+    ? rawCallbackUrl
+    : "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -103,9 +106,9 @@ function LoginForm() {
   return (
     <Card className="border-border shadow-xs bg-card">
       <CardHeader className="pb-4 text-center">
-        <CardTitle className="text-xl font-bold">Sign In to PravaraHack</CardTitle>
+        <CardTitle className="text-xl font-bold">Sign In</CardTitle>
         <CardDescription className="text-xs">
-          Enter your email and password to access your dashboard, squad, or committee
+          Enter your institutional or personal credentials to continue
         </CardDescription>
       </CardHeader>
 
@@ -165,7 +168,8 @@ function LoginForm() {
           </Button>
         </form>
 
-        {/* Development / Evaluation Personas Accordion */}
+        {/* Development / Evaluation Personas Accordion (Disabled in Production per AT-19) */}
+        {process.env.NODE_ENV !== "production" && (
         <Accordion type="single" collapsible className="w-full pt-1 border-t">
           <AccordionItem value="demo-accounts" className="border-b-0">
             <AccordionTrigger className="text-[11px] text-muted-foreground hover:text-foreground py-2 justify-center gap-1.5">
@@ -184,7 +188,7 @@ function LoginForm() {
                   <Crown className="h-4 w-4 text-amber-600 shrink-0" />
                   <div className="flex flex-col">
                     <span className="font-semibold text-foreground">Prof. S. M. Rokade &bull; Committee Owner</span>
-                    <span className="text-[10px] text-muted-foreground">CESA Democratic Owner (host events, manage roles)</span>
+                    <span className="text-[10px] text-muted-foreground">CESA Owner (Event creation, team management, results declaration)</span>
                   </div>
                 </Button>
 
@@ -198,7 +202,7 @@ function LoginForm() {
                   <User className="h-4 w-4 text-primary shrink-0" />
                   <div className="flex flex-col">
                     <span className="font-semibold text-foreground">Rohit Shinde &bull; PREC Student & Co-Manager</span>
-                    <span className="text-[10px] text-muted-foreground">CESA Co-Manager (configure hackathons, rubrics)</span>
+                    <span className="text-[10px] text-muted-foreground">CESA Co-Manager (Configure hackathons, manage check-ins)</span>
                   </div>
                 </Button>
 
@@ -211,7 +215,7 @@ function LoginForm() {
                 >
                   <Globe2 className="h-4 w-4 text-purple-600 shrink-0" />
                   <div className="flex flex-col">
-                    <span className="font-semibold text-foreground">Aditi Sharma &bull; Outside Student Hacker</span>
+                    <span className="font-semibold text-foreground">Aditi Sharma &bull; External College Student</span>
                     <span className="text-[10px] text-muted-foreground">COEP Tech Univ Pune (participates in flagship events)</span>
                   </div>
                 </Button>
@@ -220,19 +224,20 @@ function LoginForm() {
                   variant="outline"
                   size="sm"
                   className="justify-start text-xs font-normal h-auto py-2 gap-2 text-left border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/10 rounded-md"
-                  onClick={() => handleQuickLogin("dr.patil@pravaraengg.org.in", "Dr. Patil (Faculty Judge)")}
+                  onClick={() => handleQuickLogin("dr.patil@pravaraengg.org.in", "Dr. Patil (Faculty Coordinator)")}
                   disabled={isLoading}
                 >
                   <Award className="h-4 w-4 text-emerald-600 shrink-0" />
                   <div className="flex flex-col">
-                    <span className="font-semibold text-foreground">Dr. V. R. Patil &bull; Faculty Judge</span>
-                    <span className="text-[10px] text-muted-foreground">Rubric Evaluator, scoring & feedback</span>
+                    <span className="font-semibold text-foreground">Dr. V. R. Patil &bull; Faculty Coordinator</span>
+                    <span className="text-[10px] text-muted-foreground">PREC Coordinator (Desk operations, mentor coordination)</span>
                   </div>
                 </Button>
               </div>
             </AccordionContent>
           </AccordionItem>
         </Accordion>
+        )}
       </CardContent>
 
       <CardFooter className="flex flex-col space-y-3 border-t pt-4 text-xs text-muted-foreground bg-muted/10">
@@ -258,9 +263,9 @@ export default function LoginPage() {
           <span className="text-xs font-bold text-primary uppercase tracking-wider">
             Pravara Rural Engineering College
           </span>
-          <h1 className="text-2xl font-black tracking-tight text-foreground">Sign In to PravaraHack</h1>
+          <h1 className="text-2xl font-black tracking-tight text-foreground">PravaraHack</h1>
           <p className="text-xs text-muted-foreground">
-            Access your hackathons, squads, and organizing workspaces
+            Collegiate Innovation &amp; Hackathon Portal
           </p>
         </div>
 

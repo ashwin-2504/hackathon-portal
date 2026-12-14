@@ -2,11 +2,10 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Progress } from "@/components/ui/progress";
 import {
   Radio,
   Clock,
@@ -22,7 +21,9 @@ import {
   Cpu,
   Lightbulb,
   GraduationCap,
-  Bed,
+  Settings,
+  ShieldCheck,
+  Lock,
 } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
 import { LiveCountdown } from "./countdown";
@@ -41,7 +42,7 @@ export default async function LiveHackathonPage({ params }: PageProps) {
     hackathon = await db.hackathon.findUnique({
       where: { slug: params.slug },
       include: {
-        committee: true,
+        committee: { include: { members: true } },
         announcements: {
           orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
         },
@@ -65,36 +66,42 @@ export default async function LiveHackathonPage({ params }: PageProps) {
   const userTeam = userReg?.team;
   const userSubmission = userTeam?.submission;
   const pinnedAnnouncements = hackathon.announcements.filter((a: any) => a.isPinned);
+  const isOrganizer = Boolean(
+    userId &&
+      (hackathon.committee?.members?.some((m: any) => m.userId === userId) ||
+        session?.user?.role === "ADMIN")
+  );
+  const isAuthorizedParticipant = Boolean(userReg || isOrganizer);
 
   const getCategoryBadge = (category: string) => {
     switch (category) {
       case "URGENT":
         return (
-          <span className="badge-pastel-rose inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold">
+          <span className="badge-pastel-rose inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[10px] font-bold">
             <AlertTriangle className="h-3 w-3" /> Urgent
           </span>
         );
       case "LOGISTICS":
         return (
-          <span className="badge-pastel-amber inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold">
+          <span className="badge-pastel-amber inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[10px] font-bold">
             <Cpu className="h-3 w-3" /> Campus & Lab Logistics
           </span>
         );
       case "MENTORSHIP":
         return (
-          <span className="badge-pastel-emerald inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold">
+          <span className="badge-pastel-emerald inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[10px] font-bold">
             <Lightbulb className="h-3 w-3" /> Mentorship
           </span>
         );
       case "SCHEDULE":
         return (
-          <span className="badge-pastel-blue inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold">
+          <span className="badge-pastel-blue inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[10px] font-bold">
             <Clock className="h-3 w-3" /> Schedule Shift
           </span>
         );
       default:
         return (
-          <span className="badge-pastel-purple inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold">
+          <span className="badge-pastel-purple inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[10px] font-bold">
             Announcement
           </span>
         );
@@ -123,14 +130,26 @@ export default async function LiveHackathonPage({ params }: PageProps) {
         </Alert>
       )}
 
+      {isOrganizer && (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="flex items-center gap-2 font-medium">
+            <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
+            <span><strong>Organizer Operations:</strong> Managing this competition as an authorized committee organizer.</span>
+          </span>
+          <Button asChild size="sm" variant="outline" className="h-7 text-xs font-semibold bg-background shrink-0 border-amber-500/40 rounded-xs">
+            <Link href={`/organizer/hackathons/${hackathon.id}`}>Open Organizer Console</Link>
+          </Button>
+        </div>
+      )}
+
       {/* Live Header with Pastel Banner & Countdown Clock */}
-      <div className="rounded-2xl border bg-card p-6 md:p-8 shadow-xs">
+      <div className="rounded-md border bg-card p-6 md:p-8 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="badge-pastel-rose inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider animate-pulse">
                 <Radio className="h-3.5 w-3.5" />
-                Live Hack Day Portal
+                Live Sprint Operations
               </span>
               <span className="text-xs text-muted-foreground">
                 PREC Loni &bull; {hackathon.department || "Computer Engineering"}
@@ -148,19 +167,30 @@ export default async function LiveHackathonPage({ params }: PageProps) {
           <div className="flex flex-col items-start lg:items-end gap-3">
             <LiveCountdown targetDate={hackathon.hackingEnd} />
 
-            {userTeam ? (
-              <Button asChild size="sm" className="font-bold gap-2 text-xs shadow-sm">
-                <Link href={`/hackathons/${hackathon.slug}/submit`}>
-                  <Code2 className="h-4 w-4" />
-                  {userSubmission ? "Update Project Submission" : "Submit Project Prototype"}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            ) : (
-              <Button asChild size="sm" variant="outline" className="text-xs">
-                <Link href={`/hackathons/${hackathon.slug}/register`}>Register Squad to Submit</Link>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {isOrganizer && (
+                <Button asChild size="sm" className="font-bold gap-2 text-xs shadow-sm">
+                  <Link href={`/organizer/hackathons/${hackathon.id}`}>
+                    <Settings className="h-4 w-4" />
+                    Organizer Console & Broadcast
+                  </Link>
+                </Button>
+              )}
+
+              {userTeam ? (
+                <Button asChild size="sm" variant={isOrganizer ? "outline" : "default"} className="font-bold gap-2 text-xs shadow-sm">
+                  <Link href={`/hackathons/${hackathon.slug}/submit`}>
+                    <Code2 className="h-4 w-4" />
+                    {userSubmission ? "Update Project Submission" : "Submit Project Prototype"}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              ) : !isOrganizer ? (
+                <Button asChild size="sm" variant="outline" className="text-xs">
+                  <Link href={`/hackathons/${hackathon.slug}/register`}>Register Team to Submit</Link>
+                </Button>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -191,7 +221,7 @@ export default async function LiveHackathonPage({ params }: PageProps) {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         {ann.isPinned && (
-                          <span className="badge-pastel-rose inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9px] font-bold">
+                          <span className="badge-pastel-rose inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[9px] font-bold">
                             <Pin className="h-3 w-3" /> Pinned
                           </span>
                         )}
@@ -218,7 +248,7 @@ export default async function LiveHackathonPage({ params }: PageProps) {
 
         {/* Campus Logistics & Schedule Sidebar */}
         <div className="space-y-6">
-          {/* PREC Logistics Card */}
+          {/* PREC Logistics Card with Privacy Boundary (Sec 6 / Sec 6.1) */}
           <Card className="border bg-card shadow-2xs">
             <CardHeader className="pb-3 border-b">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -231,28 +261,26 @@ export default async function LiveHackathonPage({ params }: PageProps) {
                 <Wifi className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold text-foreground">PREC Gigabit Wi-Fi</p>
-                  <p className="text-muted-foreground text-[10px]">
-                    SSID: <strong>PREC-HACK-GUEST</strong> / Pass: <strong>pravara2026</strong>
-                  </p>
+                  {isAuthorizedParticipant ? (
+                    <p className="text-muted-foreground text-[10px]">
+                      {hackathon.wifiDetails || "SSID: PREC-HACK-GUEST / Pass: pravara2026"}
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground text-[10px] flex items-center gap-1">
+                      <Lock className="h-3 w-3" /> Available to registered attendees upon campus check-in.
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 p-2 rounded-lg bg-muted/40">
-                <Bed className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-foreground">Hostel Accommodations</p>
-                  <p className="text-muted-foreground text-[10px]">
-                    Boys Hostel #3 & Girls Hostel #2 desks active 24/7.
-                  </p>
-                </div>
-              </div>
+              
 
               <div className="flex items-start gap-2.5 p-2 rounded-lg bg-muted/40">
                 <Cpu className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold text-foreground">Hardware & GPU Lab Access</p>
                   <p className="text-muted-foreground text-[10px]">
-                    Central Computing Facility (CCF) terminals and high-speed build servers available 24/7.
+                    Central Computing Facility (CCF) terminals and high-speed build servers available during sprint.
                   </p>
                 </div>
               </div>

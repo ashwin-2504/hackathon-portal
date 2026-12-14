@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -19,7 +20,6 @@ import {
   QrCode,
   GraduationCap,
   Globe2,
-  Bed,
   Sparkles,
   ArrowRight,
   Building2,
@@ -42,54 +42,82 @@ export default async function DashboardPage() {
   let userCommittees: any[] = [];
 
   try {
-    userProfile = await db.user.findUnique({
-      where: { id: userId },
-    });
-
-    registrations = await db.registration.findMany({
-      where: { userId },
-      include: {
-        hackathon: {
-          include: {
-            committee: true,
-          },
-        },
-        team: {
-          include: {
-            members: {
-              include: { user: true },
-            },
-            submission: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    userCommittees = await db.committeeMember.findMany({
-      where: { userId },
-      include: {
-        committee: {
-          include: {
-            _count: {
-              select: { hackathons: true, members: true },
+    const [userProfileRes, registrationsRes, userCommitteesRes] = await Promise.all([
+      db.user.findUnique({
+        where: { id: userId },
+      }),
+      db.registration.findMany({
+        where: { userId },
+        include: {
+          hackathon: {
+            include: {
+              committee: true,
             },
           },
+          team: {
+            include: {
+              members: {
+                include: {
+                  user: {
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                      avatar: true,
+                      role: true,
+                      studentType: true,
+                      collegeName: true,
+                      department: true,
+                    },
+                  },
+                },
+              },
+              submission: true,
+            },
+          },
         },
-      },
-      orderBy: { joinedAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+      }),
+      db.committeeMember.findMany({
+        where: { userId },
+        include: {
+          committee: {
+            include: {
+              _count: {
+                select: { hackathons: true, members: true },
+              },
+            },
+          },
+        },
+        orderBy: { joinedAt: "desc" },
+      }),
+    ]);
+
+    userProfile = userProfileRes;
+    registrations = await Promise.all(
+      registrationsRes.map(async (r) => {
+        try {
+          const qrDataUrl = await QRCode.toDataURL(r.qrCodeSecret, { width: 140, margin: 1 });
+          return { ...r, qrDataUrl };
+        } catch {
+          return { ...r, qrDataUrl: null };
+        }
+      })
+    );
+    userCommittees = userCommitteesRes;
   } catch (err) {
     console.warn("DB query error in dashboard:", err);
   }
 
-  const isExternal = userProfile?.studentType === "EXTERNAL";
+  const isFaculty = session.user.role === "FACULTY";
+  const isAdmin = session.user.role === "ADMIN";
+  const isExternal = userProfile?.studentType === "EXTERNAL" && !isFaculty && !isAdmin;
 
   // Compute primary next action
-  const liveRegistration = registrations.find((r) => r.hackathon?.status === "HACKING_LIVE");
   const missingSubmissionRegistration = registrations.find(
-    (r) => r.team && !r.team.submission && r.hackathon?.status !== "COMPLETED"
+    (r) => r.hackathon?.status === "HACKING_LIVE" && r.team && !r.team.submission
   );
+  const liveRegistration = registrations.find((r) => r.hackathon?.status === "HACKING_LIVE");
   const soloRegistration = registrations.find((r) => !r.team);
 
   return (
@@ -98,18 +126,37 @@ export default async function DashboardPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">Hacker Dashboard</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              {isFaculty
+                ? "Faculty & Mentor Console"
+                : isAdmin
+                ? "Institutional Admin Console"
+                : "Student Dashboard"}
+            </h1>
             <span
               className={`text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md ${
-                isExternal ? "badge-pastel-purple" : "badge-pastel-emerald"
+                isFaculty
+                  ? "badge-pastel-purple"
+                  : isAdmin
+                  ? "badge-pastel-rose"
+                  : isExternal
+                  ? "badge-pastel-blue"
+                  : "badge-pastel-emerald"
               }`}
             >
-              {isExternal ? "Outside University Student" : "PREC Loni Student"}
+              {isFaculty
+                ? "PREC Faculty & Mentor"
+                : isAdmin
+                ? "System Administrator"
+                : isExternal
+                ? "Outside University Student"
+                : "PREC Loni Student"}
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
             Logged in as <strong className="text-foreground">{session.user.name}</strong> &bull;{" "}
-            {userProfile?.collegeName} &bull; {userProfile?.department || "Engineering"} (PRN: {userProfile?.collegeRollNo || "—"})
+            {userProfile?.collegeName} &bull; {userProfile?.department || "Engineering"}
+            {!isFaculty && !isAdmin && userProfile?.collegeRollNo ? ` (PRN: ${userProfile.collegeRollNo})` : ""}
           </p>
         </div>
 
@@ -117,101 +164,103 @@ export default async function DashboardPage() {
           <Button asChild variant="outline" size="sm" className="text-xs font-semibold">
             <Link href="/#explore">Browse Hackathons</Link>
           </Button>
-          <Button asChild size="sm" className="text-xs font-bold gap-1.5">
-            <Link href="/organizer/committees/create">
-              <PlusCircle className="h-3.5 w-3.5" />
-              Form Committee
-            </Link>
-          </Button>
+          {!isExternal && userCommittees.length > 0 && (
+            <Button asChild size="sm" className="text-xs font-bold gap-1.5">
+              <Link href="/organizer/dashboard">
+                <Building2 className="h-3.5 w-3.5" />
+                Department Hub
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
       {/* State-Aware Next Action Banner */}
-      {liveRegistration ? (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+      {missingSubmissionRegistration ? (
+        <div className="rounded-md border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-destructive text-destructive-foreground shrink-0 animate-pulse">
-              <Radio className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-destructive">Sprint Is Active Right Now</p>
-              <h3 className="text-sm font-bold text-foreground">
-                {liveRegistration.hackathon?.title} is Live!
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Check schedule milestones, live mentor sessions, and announcements.
-              </p>
-            </div>
-          </div>
-          <Button asChild size="sm" variant="destructive" className="font-bold text-xs gap-1.5 shrink-0">
-            <Link href={`/hackathons/${liveRegistration.hackathon?.slug}/live`}>
-              Open Live Portal
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
-        </div>
-      ) : missingSubmissionRegistration ? (
-        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded bg-primary text-primary-foreground shrink-0">
               <Code2 className="h-5 w-5" />
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-primary">Submission Pending</p>
               <h3 className="text-sm font-bold text-foreground">
-                Ready to submit prototype for {missingSubmissionRegistration.hackathon?.title}?
+                Prototype Submission Pending &bull; {missingSubmissionRegistration.hackathon?.title}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Squad: <strong>{missingSubmissionRegistration.team?.name}</strong>. Add your GitHub repository, live demo URL, and project notes.
+                Team: <strong>{missingSubmissionRegistration.team?.name}</strong>. Provide project repository and demo URL before the deadline.
               </p>
             </div>
           </div>
-          <Button asChild size="sm" className="font-bold text-xs gap-1.5 shrink-0">
+          <Button asChild size="sm" className="font-bold text-xs gap-1.5 shrink-0 rounded-xs">
             <Link href={`/hackathons/${missingSubmissionRegistration.hackathon?.slug}/submit`}>
               Submit Prototype
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Button>
         </div>
-      ) : soloRegistration ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+      ) : liveRegistration ? (
+        <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
-              <Users className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded bg-destructive text-destructive-foreground shrink-0 animate-pulse">
+              <Radio className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Squad Formation</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-destructive">Live Competition</p>
               <h3 className="text-sm font-bold text-foreground">
-                You are registered solo for {soloRegistration.hackathon?.title}
+                {liveRegistration.hackathon?.title} is in progress
               </h3>
               <p className="text-xs text-muted-foreground">
-                You can participate solo or invite teammates to form a collaborative squad before hacking commences.
+                Access milestone schedule, live broadcasts, and submit your prototype.
               </p>
             </div>
           </div>
-          <Button asChild size="sm" variant="outline" className="border-amber-500/40 text-xs font-semibold shrink-0">
+          <Button asChild size="sm" variant="destructive" className="font-bold text-xs gap-1.5 shrink-0 rounded-xs">
+            <Link href={`/hackathons/${liveRegistration.hackathon?.slug}/live`}>
+              Open Live Portal
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        </div>
+      ) : soloRegistration ? (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Team Formation</p>
+              <h3 className="text-sm font-bold text-foreground">
+                Solo Registration &bull; {soloRegistration.hackathon?.title}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Participating individually. You can form or join a team with classmates before the competition begins.
+              </p>
+            </div>
+          </div>
+          <Button asChild size="sm" variant="outline" className="border-amber-500/40 text-xs font-semibold shrink-0 rounded-xs">
             <Link href={`/hackathons/${soloRegistration.hackathon?.slug}`}>
               View Hackathon Details
             </Link>
           </Button>
         </div>
       ) : registrations.length === 0 ? (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="rounded-md border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded bg-primary text-primary-foreground shrink-0">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">Ready to Innovate?</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">Discover Events</p>
               <h3 className="text-sm font-bold text-foreground">
-                Explore Open Hackathons at Pravara Rural Engineering College
+                Explore Open Hackathons &amp; Technical Competitions
               </h3>
               <p className="text-xs text-muted-foreground">
                 Join campus departmental hackathons or flagship state competitions welcoming outside universities.
               </p>
             </div>
           </div>
-          <Button asChild size="sm" className="font-bold text-xs gap-1.5 shrink-0">
+          <Button asChild size="sm" className="font-bold text-xs gap-1.5 shrink-0 rounded-xs">
             <Link href="/#explore">
               Explore Hackathons
               <ArrowRight className="h-3.5 w-3.5" />
@@ -225,7 +274,7 @@ export default async function DashboardPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
-            My Registered Hackathons ({registrations.length})
+            {isFaculty ? "Mentored & Participating Events" : "My Registered Hackathons"} ({registrations.length})
           </h2>
           {registrations.length > 0 && (
             <Button asChild variant="ghost" size="sm" className="text-xs">
@@ -239,13 +288,24 @@ export default async function DashboardPage() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-md bg-primary/10 text-primary mb-3">
               <GraduationCap className="h-6 w-6" />
             </div>
-            <h3 className="font-bold text-base text-foreground">No active hackathon registrations</h3>
+            <h3 className="font-bold text-base text-foreground">
+              {isFaculty ? "No active event registrations" : "No active hackathon registrations"}
+            </h3>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              You haven&apos;t joined any hackathons yet. Check out open competitions at Pravara Rural Engineering College!
+              {isFaculty
+                ? "Manage your department committees and hackathons from the Department Hub, or explore open collegiate sprints."
+                : "You haven't joined any hackathons yet. Check out open competitions at Pravara Rural Engineering College!"}
             </p>
-            <Button asChild className="mt-4 text-xs font-bold" size="sm">
-              <Link href="/#explore">Discover Hackathons</Link>
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+              {isFaculty && (
+                <Button asChild size="sm" className="text-xs font-bold">
+                  <Link href="/organizer/dashboard">Go to Department Hub</Link>
+                </Button>
+              )}
+              <Button asChild variant="outline" className="text-xs font-semibold" size="sm">
+                <Link href="/#explore">Discover Hackathons</Link>
+              </Button>
+            </div>
           </Card>
         ) : (
           <div className="grid grid-cols-1 gap-6">
@@ -260,12 +320,16 @@ export default async function DashboardPage() {
                     {/* Hackathon Info */}
                     <div className="p-6 flex-1 space-y-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        {isLive ? (
+                        {reg.status === "CHECKED_IN" ? (
+                          <span className="badge-pastel-emerald text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> Checked In at Venue
+                          </span>
+                        ) : isLive ? (
                           <span className="badge-pastel-rose text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md animate-pulse flex items-center gap-1">
                             <Radio className="h-3 w-3" /> Live Sprint
                           </span>
                         ) : (
-                          <span className="badge-pastel-emerald text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex items-center gap-1">
+                          <span className="badge-pastel-blue text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md flex items-center gap-1">
                             <CheckCircle2 className="h-3 w-3" /> Registration Confirmed
                           </span>
                         )}
@@ -292,12 +356,12 @@ export default async function DashboardPage() {
                         </div>
                       </div>
 
-                      {/* Squad Details */}
+                      {/* Team Details */}
                       <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                             <Users className="h-3.5 w-3.5 text-primary" />
-                            Squad: <strong className="text-primary">{team ? team.name : "Solo Hacker"}</strong>
+                            Team: <strong className="text-primary">{team ? team.name : "Solo Participant"}</strong>
                           </span>
                           {team && (
                             <div className="flex items-center gap-1.5 bg-card border px-2 py-0.5 rounded text-xs font-mono shadow-2xs">
@@ -331,34 +395,28 @@ export default async function DashboardPage() {
                             </div>
                             <div className="space-y-1 pt-1">
                               <div className="flex justify-between items-center text-[10px] text-muted-foreground">
-                                <span>Squad Capacity: {team.members.length} / {hack.maxTeamSize} Members</span>
+                                <span>Team Capacity: {team.members.length} / {hack.maxTeamSize || 1} Members</span>
                                 <span className="font-bold text-foreground">
-                                  {Math.round((team.members.length / hack.maxTeamSize) * 100)}%
+                                  {Math.min(100, Math.round((team.members.length / Math.max(1, hack.maxTeamSize || 1)) * 100))}%
                                 </span>
                               </div>
                               <Progress
-                                value={Math.round((team.members.length / hack.maxTeamSize) * 100)}
+                                value={Math.min(100, Math.round((team.members.length / Math.max(1, hack.maxTeamSize || 1)) * 100))}
                                 className="h-1.5"
                               />
                             </div>
                             <p className="text-[10px] text-muted-foreground">
-                              Share code <strong className="font-mono text-foreground">{team.joinCode}</strong> with classmates to invite up to {hack.maxTeamSize} hackers.
+                              Share code <strong className="font-mono text-foreground">{team.joinCode}</strong> with classmates to invite up to {hack.maxTeamSize} team members.
                             </p>
                           </div>
                         ) : (
                           <p className="text-xs text-muted-foreground">
-                            You are registered solo. Form a squad or join via code before hacking commences.
+                            You are registered individually. Form a team or join via code before the competition begins.
                           </p>
                         )}
                       </div>
 
-                      {/* Hostel request status */}
-                      {reg.needsAccommodation && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-purple-700 dark:text-purple-300 font-semibold bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 rounded-md">
-                          <Bed className="h-3.5 w-3.5" />
-                          Complimentary on-campus hostel accommodation confirmed at PREC Loni.
-                        </div>
-                      )}
+
                     </div>
 
                     {/* QR Code Desk Pass */}
@@ -368,9 +426,16 @@ export default async function DashboardPage() {
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Desk Check-In Pass
                         </div>
-                        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed bg-muted/40">
-                          <QrCode className="h-12 w-12 text-primary" />
-                        </div>
+                        {reg.qrDataUrl ? (
+                          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-lg border bg-white p-1 shadow-2xs">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={reg.qrDataUrl} alt="Desk QR Pass" className="h-full w-full object-contain" />
+                          </div>
+                        ) : (
+                          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed bg-muted/40">
+                            <QrCode className="h-12 w-12 text-primary" />
+                          </div>
+                        )}
                         <p className="text-[9px] text-muted-foreground font-mono font-bold tracking-wider">
                           PASS: {reg.qrCodeSecret.slice(0, 12).toUpperCase()}
                         </p>
@@ -409,83 +474,87 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      {/* Organizing Committees & Democratic Hub */}
-      <div className="space-y-4 border-t pt-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-primary" />
-              My Organizing Committees & Associations ({userCommittees.length})
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Form or lead student bodies (e.g., CESA, ITSA, AI Society) to host hackathons with democratic leadership transfer
-            </p>
+      {/* Organizing Committees & Department Hub (Internal Only) */}
+      {!isExternal && (
+        <div className="space-y-4 border-t pt-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-primary" />
+                My Organizing Committees &amp; Associations ({userCommittees.length})
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Student associations and departmental bodies you are part of at PREC Loni
+              </p>
+            </div>
+
+            {userCommittees.length > 0 && (
+              <Button asChild size="sm" variant="outline" className="text-xs font-semibold gap-1.5 shrink-0">
+                <Link href="/organizer/dashboard">
+                  <Building2 className="h-3.5 w-3.5 text-primary" />
+                  Go to Department Hub
+                </Link>
+              </Button>
+            )}
           </div>
 
-          <Button asChild size="sm" variant="outline" className="text-xs font-semibold gap-1.5 shrink-0">
-            <Link href="/organizer/committees/create">
-              <PlusCircle className="h-3.5 w-3.5 text-primary" />
-              Form New Committee
-            </Link>
-          </Button>
-        </div>
-
-        {userCommittees.length === 0 ? (
-          <Card className="border bg-card p-6 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                  Want to host a departmental hackathon?
-                </h4>
-                <p className="text-xs text-muted-foreground max-w-xl">
-                  You don&apos;t need a separate club account. Form a democratic committee under your student or faculty login, invite team members, and host hackathons with full rubric customization.
-                </p>
-              </div>
-              <Button asChild size="sm" className="text-xs font-bold shrink-0">
-                <Link href="/organizer/committees/create">Form Committee Now</Link>
-              </Button>
-            </div>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {userCommittees.map((item) => (
-              <Card key={item.id} className="border bg-card p-4 space-y-3 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md badge-pastel-blue">
-                    {item.role}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {item.committee._count?.hackathons || 0} Events
-                  </span>
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-foreground">
-                    <Link href={`/organizer/committees/${item.committee.id}`} className="hover:text-primary transition-colors">
-                      {item.committee.name}
-                    </Link>
+          {userCommittees.length === 0 ? (
+            <Card className="border bg-card p-6 shadow-2xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    Interested in organizing a departmental hackathon?
                   </h4>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                    {item.committee.department} &bull; {item.committee.contactEmail}
+                  <p className="text-xs text-muted-foreground max-w-xl">
+                    PREC student associations and clubs (e.g. CESA, ITSA) can host official internal or state hackathons. Create or join an organizing committee in the Department Hub.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 pt-1 border-t">
-                  <Button asChild size="sm" variant="ghost" className="text-xs font-semibold h-7 px-2">
-                    <Link href={`/organizer/committees/${item.committee.id}`}>
-                      Manage & Roles
-                    </Link>
-                  </Button>
-                  <Button asChild size="sm" variant="outline" className="text-xs font-bold h-7 px-2 ml-auto">
-                    <Link href="/organizer/dashboard">
-                      Organizer Hub
-                    </Link>
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
+                <Button asChild size="sm" variant="outline" className="text-xs font-bold shrink-0">
+                  <Link href="/organizer/dashboard">Explore Department Hub</Link>
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {userCommittees.map((item) => (
+                <Card key={item.id} className="border bg-card p-4 space-y-3 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md badge-pastel-blue">
+                      {item.role}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {item.committee._count?.hackathons || 0} Events
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-foreground">
+                      <Link href={`/organizer/committees/${item.committee.id}`} className="hover:text-primary transition-colors">
+                        {item.committee.name}
+                      </Link>
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                      {item.committee.department} &bull; {item.committee.contactEmail}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1 border-t">
+                    <Button asChild size="sm" variant="ghost" className="text-xs font-semibold h-7 px-2">
+                      <Link href={`/organizer/committees/${item.committee.id}`}>
+                        Manage &amp; Roles
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="text-xs font-bold h-7 px-2 ml-auto">
+                      <Link href="/organizer/dashboard">
+                        Organizer Hub
+                      </Link>
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users } from "lucide-react";
+import { Users, Building2 } from "lucide-react";
 import { CreateHackathonForm } from "./create-form";
 
 export default async function CreateHackathonPage({
@@ -25,6 +25,27 @@ export default async function CreateHackathonPage({
       ].filter(Boolean) as any,
     },
   });
+
+    if (currentUser?.studentType === "EXTERNAL") {
+    return (
+      <div className="container max-w-lg py-20 px-4 text-center">
+        <Card className="p-8 border bg-card space-y-4 shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Building2 className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold text-foreground">PREC Organizer Portal</h2>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Hosting hackathons is reserved for Pravara Rural Engineering College student associations and faculty coordinators. As an outside university participant, you can explore and register squads for state-level competitions.
+          </p>
+          <div className="pt-2">
+            <Button asChild size="sm" className="font-bold text-xs">
+              <Link href="/dashboard">Go to Student Dashboard</Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const userId = currentUser?.id || session.user.id;
 
@@ -55,11 +76,11 @@ export default async function CreateHackathonPage({
           </div>
           <h2 className="text-xl font-bold text-foreground">Form a Committee First</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Hackathons at Pravara Rural Engineering College are hosted democratically under Student Associations or Departmental Committees (e.g. CESA, ITSA, AI Society).
+            Hackathons at Pravara Rural Engineering College are hosted under recognized Student Associations or Departmental Committees (e.g. CESA, ITSA, AI Society).
           </p>
           <div className="pt-2">
             <Button asChild size="sm" className="font-bold text-xs">
-              <Link href="/organizer/committees/create">Form New Committee</Link>
+              <Link href="/organizer/committees/create">Create Committee</Link>
             </Button>
           </div>
         </Card>
@@ -77,7 +98,7 @@ export default async function CreateHackathonPage({
           Host a Department Hackathon
         </h1>
         <p className="text-xs text-muted-foreground mt-1">
-          Customize all visual elements, audience eligibility (Inter-College vs Internal PREC), custom questions, tracks, and timeline milestones
+          Configure event identity, eligibility scope, problem statement tracks, and milestone schedules.
         </p>
       </div>
 

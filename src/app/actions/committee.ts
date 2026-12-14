@@ -1,27 +1,9 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { CommitteeRole } from "@prisma/client";
-
-async function getSessionUser(session: any) {
-  if (!session?.user) return null;
-  const id = session.user.id;
-  const email = session.user.email ? String(session.user.email).toLowerCase().trim() : null;
-
-  if (id) {
-    const userById = await db.user.findUnique({ where: { id } });
-    if (userById) return userById;
-  }
-
-  if (email) {
-    const userByEmail = await db.user.findUnique({ where: { email } });
-    if (userByEmail) return userByEmail;
-  }
-
-  return null;
-}
+import { CommitteeRole, StudentType } from "@prisma/client";
+import { getSessionUser } from "@/lib/auth-guards";
 
 export async function createCommittee(data: {
   name: string;
@@ -31,10 +13,16 @@ export async function createCommittee(data: {
   contactEmail: string;
   logoUrl?: string;
 }) {
-  const session = await auth();
-  const currentUser = await getSessionUser(session);
+  const currentUser = await getSessionUser();
   if (!currentUser) {
     return { error: "You must be signed in to create a committee. Please log in again." };
+  }
+
+  if (currentUser.studentType === "EXTERNAL") {
+    return {
+      error:
+        "External participants cannot form PREC departmental committees. Please contact a PREC faculty coordinator or student association.",
+    };
   }
 
   const userId = currentUser.id;
@@ -74,8 +62,7 @@ export async function createCommittee(data: {
 }
 
 export async function addCommitteeMember(committeeId: string, email: string, role: CommitteeRole) {
-  const session = await auth();
-  const currentUser = await getSessionUser(session);
+  const currentUser = await getSessionUser();
   if (!currentUser) return { error: "Unauthorized. Please sign in." };
 
   const currentUserId = currentUser.id;
@@ -101,6 +88,12 @@ export async function addCommitteeMember(committeeId: string, email: string, rol
 
     if (!targetUser) {
       return { error: "No registered user found with this email. Please ask them to sign up first." };
+    }
+
+    if (targetUser.studentType === StudentType.EXTERNAL) {
+      return {
+        error: "Outside college participants cannot be added to PREC departmental organizing committees.",
+      };
     }
 
     const existingMembership = await db.committeeMember.findUnique({
@@ -135,8 +128,7 @@ export async function addCommitteeMember(committeeId: string, email: string, rol
 }
 
 export async function transferCommitteeOwnership(committeeId: string, targetUserId: string) {
-  const session = await auth();
-  const currentUser = await getSessionUser(session);
+  const currentUser = await getSessionUser();
   if (!currentUser) return { error: "Unauthorized. Please sign in." };
 
   const currentUserId = currentUser.id;
@@ -154,6 +146,10 @@ export async function transferCommitteeOwnership(committeeId: string, targetUser
 
     if (!callerMembership || callerMembership.role !== "OWNER") {
       return { error: "Only the primary Committee Owner can transfer ownership." };
+    }
+
+    if (targetUserId === currentUserId) {
+      return { error: "You are already the primary Owner of this committee." };
     }
 
     const targetMembership = await db.committeeMember.findUnique({
@@ -194,8 +190,7 @@ export async function transferCommitteeOwnership(committeeId: string, targetUser
 }
 
 export async function updateMemberRole(committeeId: string, memberId: string, newRole: CommitteeRole) {
-  const session = await auth();
-  const currentUser = await getSessionUser(session);
+  const currentUser = await getSessionUser();
   if (!currentUser) return { error: "Unauthorized. Please sign in." };
 
   try {
@@ -216,7 +211,11 @@ export async function updateMemberRole(committeeId: string, memberId: string, ne
       where: { id: memberId },
     });
 
-    if (!targetMember || targetMember.role === "OWNER") {
+    if (!targetMember || targetMember.committeeId !== committeeId) {
+      return { error: "Member does not belong to this committee." };
+    }
+
+    if (targetMember.role === "OWNER") {
       return { error: "Cannot modify the primary Owner role directly. Use Ownership Transfer." };
     }
 
@@ -233,8 +232,7 @@ export async function updateMemberRole(committeeId: string, memberId: string, ne
 }
 
 export async function removeCommitteeMember(committeeId: string, memberId: string) {
-  const session = await auth();
-  const currentUser = await getSessionUser(session);
+  const currentUser = await getSessionUser();
   if (!currentUser) return { error: "Unauthorized. Please sign in." };
 
   try {
@@ -255,7 +253,11 @@ export async function removeCommitteeMember(committeeId: string, memberId: strin
       where: { id: memberId },
     });
 
-    if (target?.role === "OWNER") {
+    if (!target || target.committeeId !== committeeId) {
+      return { error: "Member does not belong to this committee." };
+    }
+
+    if (target.role === "OWNER") {
       return { error: "The primary Owner cannot be removed." };
     }
 

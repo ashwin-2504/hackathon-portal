@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/select";
 import { transferCommitteeOwnership } from "@/app/actions/committee";
 import { toast } from "sonner";
-import { Crown, ArrowRightLeft } from "lucide-react";
+import { ArrowRightLeft, ShieldAlert } from "lucide-react";
 
 export function TransferOwnershipModal({
   committeeId,
@@ -37,7 +37,7 @@ export function TransferOwnershipModal({
 
   const handleTransfer = async () => {
     if (!selectedUserId) {
-      toast.error("Please select a member to transfer ownership to.");
+      toast.error("Please select an active member to transfer ownership to.");
       return;
     }
 
@@ -47,7 +47,7 @@ export function TransferOwnershipModal({
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success("Democratic ownership transferred successfully!");
+        toast.success("Committee ownership transferred successfully!");
         setOpen(false);
       }
     } catch {
@@ -60,29 +60,29 @@ export function TransferOwnershipModal({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5 text-xs font-bold border-amber-500/40 text-amber-800 dark:text-amber-300">
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs font-semibold">
           <ArrowRightLeft className="h-3.5 w-3.5" />
-          Transfer Committee Leadership
+          Transfer Ownership
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="text-base font-bold flex items-center gap-2">
-            <Crown className="h-4 w-4 text-amber-600" />
-            Democratically Transfer Committee Ownership
+            <ShieldAlert className="h-4 w-4 text-amber-600" />
+            Transfer Committee Ownership
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Transfer primary managerial ownership of this committee to another active member. You will automatically become a Co-Manager with continued event rights.
+            Transfer the primary ownership role of this committee to another active member. You will automatically become a Manager with continued operational access.
           </DialogDescription>
         </DialogHeader>
 
         {members.length === 0 ? (
           <p className="text-xs text-muted-foreground italic py-2">
-            No other members in this committee yet. Add a co-manager or coordinator first to transfer leadership.
+            No other members found in this committee. Add another member first before transferring leadership.
           </p>
         ) : (
-          <div className="space-y-3 py-2">
-            <label className="text-xs font-semibold text-foreground">Select New Primary Owner / Head Manager:</label>
+          <div className="space-y-3 py-3 text-xs">
+            <label className="font-semibold text-foreground">Select New Primary Owner:</label>
             <Select
               value={selectedUserId}
               onValueChange={setSelectedUserId}
@@ -94,7 +94,7 @@ export function TransferOwnershipModal({
               <SelectContent>
                 {members.map((m: any) => (
                   <SelectItem key={m.userId} value={m.userId}>
-                    {m.user.name} ({m.user.email}) &mdash; Currently {m.role}
+                    {m.user?.name || "Member"} ({m.user?.email || ""}) &mdash; Currently {m.role === "CO_MANAGER" ? "Manager" : "Coordinator"}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -103,14 +103,25 @@ export function TransferOwnershipModal({
         )}
 
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setOpen(false)}
+            disabled={isPending}
+            className="text-xs"
+          >
             Cancel
           </Button>
-          {members.length > 0 && (
-            <Button size="sm" className="font-bold text-xs" onClick={handleTransfer} disabled={isPending}>
-              {isPending ? "Transferring..." : "Confirm Leadership Transfer"}
-            </Button>
-          )}
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleTransfer}
+            disabled={isPending || members.length === 0}
+            className="text-xs font-semibold"
+          >
+            {isPending ? "Transferring..." : "Confirm Transfer"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

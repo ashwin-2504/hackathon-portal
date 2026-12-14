@@ -4,87 +4,66 @@
 
 @layer base {
   :root {
-    /* Pravara Rural Engineering College Pastel Palette */
-    --background: 215 38% 97%;
-    --foreground: 220 45% 13%;
+    /* Official Pravara Rural Engineering College (PREC) Palette */
+    /* Primary: PREC Institutional Crimson / Maroon Red (#990000 / #9E1B32 / #A6192E) */
+    --primary: 352 75% 38%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Crisp White Canvas */
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 220 45% 13%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 45% 13%;
+    --popover-foreground: 222 47% 11%;
 
-    /* Academic Pravara Deep Sapphire Blue */
-    --primary: 217 65% 32%;
-    --primary-foreground: 210 40% 98%;
+    /* Secondary: Subtle Warm Crimson Tint */
+    --secondary: 352 25% 96%;
+    --secondary-foreground: 352 75% 35%;
 
-    /* Soft Pastel Slate / Ivory Secondary */
-    --secondary: 214 45% 94%;
-    --secondary-foreground: 217 65% 25%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 215 16% 47%;
 
-    --muted: 215 30% 94%;
-    --muted-foreground: 218 16% 45%;
+    /* Accent: PREC Golden Saffron / Warm Gold (#D97706 / #F59E0B) */
+    --accent: 38 92% 50%;
+    --accent-foreground: 30 90% 15%;
 
-    /* Pravara Golden Saffron Accent */
-    --accent: 38 90% 94%;
-    --accent-foreground: 32 85% 30%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
 
-    --destructive: 350 75% 54%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 216 26% 89%;
-    --input: 216 26% 89%;
-    --ring: 217 65% 32%;
-    --radius: 0.75rem;
-
-    /* Custom Pastel Accent Variables */
-    --pastel-blue-bg: 214 70% 95%;
-    --pastel-blue-text: 217 65% 32%;
-    --pastel-amber-bg: 42 90% 93%;
-    --pastel-amber-text: 32 85% 30%;
-    --pastel-emerald-bg: 155 60% 93%;
-    --pastel-emerald-text: 160 80% 26%;
-    --pastel-rose-bg: 350 75% 94%;
-    --pastel-rose-text: 350 70% 38%;
-    --pastel-purple-bg: 260 65% 95%;
-    --pastel-purple-text: 260 60% 40%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 352 75% 38%;
+    --radius: 0.25rem;
   }
 
   .dark {
-    --background: 222 47% 8%;
-    --foreground: 213 31% 94%;
-    --card: 222 45% 11%;
-    --card-foreground: 213 31% 94%;
-    --popover: 222 45% 11%;
-    --popover-foreground: 213 31% 94%;
+    --background: 222 47% 7%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 10%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 98%;
 
-    --primary: 214 90% 64%;
-    --primary-foreground: 222 47% 8%;
+    /* Radiant PREC Crimson Red for Dark Theme Contrast */
+    --primary: 352 85% 60%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 35% 18%;
-    --secondary-foreground: 213 31% 94%;
+    --secondary: 352 25% 18%;
+    --secondary-foreground: 352 85% 85%;
 
-    --muted: 220 35% 16%;
+    --muted: 217 33% 17%;
     --muted-foreground: 215 20% 65%;
 
-    --accent: 38 80% 20%;
-    --accent-foreground: 42 95% 85%;
+    --accent: 38 92% 50%;
+    --accent-foreground: 30 90% 15%;
 
-    --destructive: 350 65% 45%;
-    --destructive-foreground: 213 31% 94%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 40% 98%;
 
-    --border: 220 30% 18%;
-    --input: 220 30% 18%;
-    --ring: 214 90% 64%;
-
-    --pastel-blue-bg: 217 50% 18%;
-    --pastel-blue-text: 214 90% 80%;
-    --pastel-amber-bg: 38 50% 18%;
-    --pastel-amber-text: 42 90% 80%;
-    --pastel-emerald-bg: 160 40% 16%;
-    --pastel-emerald-text: 155 80% 75%;
-    --pastel-rose-bg: 350 40% 18%;
-    --pastel-rose-text: 350 80% 80%;
-    --pastel-purple-bg: 260 40% 18%;
-    --pastel-purple-text: 260 80% 80%;
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --ring: 352 85% 60%;
   }
 }
 
@@ -96,35 +75,68 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+  a {
+    text-decoration: none;
+  }
 }
 
-/* Custom Soft Pastel Badges & Chips */
+/* Custom Crisp Badges & Chips */
 .badge-pastel-blue {
-  background-color: hsl(var(--pastel-blue-bg));
-  color: hsl(var(--pastel-blue-text));
-  border: 1px solid hsl(var(--pastel-blue-text) / 0.15);
+  background-color: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
 }
 
 .badge-pastel-amber {
-  background-color: hsl(var(--pastel-amber-bg));
-  color: hsl(var(--pastel-amber-text));
-  border: 1px solid hsl(var(--pastel-amber-text) / 0.15);
+  background-color: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
 }
 
 .badge-pastel-emerald {
-  background-color: hsl(var(--pastel-emerald-bg));
-  color: hsl(var(--pastel-emerald-text));
-  border: 1px solid hsl(var(--pastel-emerald-text) / 0.15);
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
 }
 
 .badge-pastel-rose {
-  background-color: hsl(var(--pastel-rose-bg));
-  color: hsl(var(--pastel-rose-text));
-  border: 1px solid hsl(var(--pastel-rose-text) / 0.15);
+  background-color: #fff1f2;
+  color: #9f1239;
+  border: 1px solid #fecdd3;
 }
 
 .badge-pastel-purple {
-  background-color: hsl(var(--pastel-purple-bg));
-  color: hsl(var(--pastel-purple-text));
-  border: 1px solid hsl(var(--pastel-purple-text) / 0.15);
+  background-color: #faf5ff;
+  color: #6b21a8;
+  border: 1px solid #e9d5ff;
+}
+
+.dark .badge-pastel-blue {
+  background-color: rgba(30, 58, 138, 0.35);
+  color: #93c5fd;
+  border: 1px solid rgba(147, 197, 253, 0.3);
+}
+
+.dark .badge-pastel-amber {
+  background-color: rgba(120, 53, 15, 0.35);
+  color: #fcd34d;
+  border: 1px solid rgba(252, 211, 77, 0.3);
+}
+
+.dark .badge-pastel-emerald {
+  background-color: rgba(6, 78, 59, 0.35);
+  color: #6ee7b7;
+  border: 1px solid rgba(110, 231, 183, 0.3);
+}
+
+.dark .badge-pastel-rose {
+  background-color: rgba(136, 19, 55, 0.35);
+  color: #fda4af;
+  border: 1px solid rgba(253, 164, 175, 0.3);
+}
+
+.dark .badge-pastel-purple {
+  background-color: rgba(88, 28, 135, 0.35);
+  color: #d8b4fe;
+  border: 1px solid rgba(216, 180, 254, 0.3);
 }
